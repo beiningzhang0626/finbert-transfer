@@ -30,7 +30,10 @@ def plain(s: str) -> str:
 
 
 def guidelines(ws) -> None:
-    lines = (ANN / "A4_guidelines.md").read_text(encoding="utf-8").splitlines()
+    path = ANN / "A4_guidelines.md"
+    if not path.exists():
+        path = ROOT / "docs" / "A4_guidelines.md"
+    lines = path.read_text(encoding="utf-8").splitlines()
     r = 1
     for line in lines:
         if line.startswith("## Columns in the Labels tab"):

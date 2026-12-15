@@ -47,7 +47,7 @@ regularised logistic-regression probe on the same features shrinks the gap to un
 not grow when labelled data are scarce (H3). It is not smaller on social posts than on headlines (H2); in
 three-class scores it is larger, because FiQA uses a much narrower notion of ``neutral'' than PhraseBank and BERT
 stays in the neutral class more often on posts. LoRA raises both models and removes FinBERT's in-domain
-advantage, and the FiQA gap does not differ between methods (H4). In a threshold-free view, FinBERT ranks FiQA posts
+advantage; we detect no significant difference in the FiQA gap between methods (H4). In a threshold-free view, FinBERT ranks FiQA posts
 by sentiment more accurately than BERT in nearly every condition, against the premise of H2.
 Two annotators (Cohen's $\kappa$ = 0.84) attribute about half of each model's sampled FiQA errors to trading
 language in posts, and most PhraseBank errors on neutral sentences to words that sound polar out of context.
@@ -118,7 +118,7 @@ hand and 27 merged; duplicate groups with conflicting labels are dropped (14 sen
 sentences are split 80/10/10, stratified (seed 42): 3,843 train, 480 validation, 481 test. All splits are 59\%
 neutral.
 
-\paragraph{FiQA.} The official Task~1 training files contain 438 headline and 675 post records with
+\paragraph{FiQA.} We use mirrored Task~1 training files\footnote{\url{https://github.com/dayanfcosta/fiqa-2018-task1}. The official download was unavailable; file hashes are recorded in the repository.} containing 438 headline and 675 post records with
 target-level scores in $[-1,1]$. Scores map to negative ($s<-0.1$), neutral ($-0.1\le s\le 0.1$) or positive
 ($s>0.1$); a text is kept when all its annotations map to the same label (13 texts dropped for conflicts, one
 near-duplicate merged; no overlap with PhraseBank). Texts with a single target form the \emph{primary} set
@@ -245,7 +245,7 @@ estimates 64--76\% neutral against 5\%), so this row is reported but not interpr
 \label{fig:neutral}
 \end{figure}
 
-\paragraph{H4: LoRA closes the in-domain gap but does not change the FiQA gap.} LoRA lifts both models well
+\paragraph{H4: LoRA closes the in-domain gap; no significant change in the FiQA gap.} LoRA lifts both models well
 above the frozen-encoder heads (PhraseBank test \BertLoraPBFull{} and \FinLoraPBFull{} at 100\%, against
 \BertLinPBFull{} and \FinLinPBFull{}), and FinBERT's PhraseBank advantage disappears: \GapLoraPBFull{}
 \GapLoraPBFullCI{} at 100\% and between $-0.02$ and $+0.01$ at the smaller fractions (Figure~\ref{fig:gap}). The
@@ -361,7 +361,7 @@ fixed before annotation began (Appendix~\ref{app:codebook}).
 After fine-tuning on identical PhraseBank data, FinBERT keeps a small in-domain advantage over BERT only while its
 encoder is frozen (H1: consistent in direction, significant in round~1, not in round~2), and the size of that
 advantage depends on how the classifier head is trained. The advantage does not grow with less labelled data
-(H3), is not smaller on FiQA posts than on headlines (H2), and does not differ between head-only and LoRA adaptation
+(H3), is not smaller on FiQA posts than on headlines (H2), and shows no statistically significant difference between head-only and LoRA adaptation
 on FiQA (H4). Three-class transfer to FiQA is limited mainly by a mismatch in what counts as neutral. Measured
 without that threshold, FinBERT orders FiQA posts by sentiment better than BERT in nearly every condition, so its
 pretraining does carry over to informal financial text, but not in a way that three-class scores on a differently
@@ -443,7 +443,7 @@ factual statement), else OTHER; if gold is polar, TRADING (trading jargon, posit
 language, emoji), FIGURES (the label depends on whether a financial figure rose or fell or is good or bad), EXPLICIT
 (an everyday evaluative word the model missed), EVENT (the meaning of a business event such as an order, a deal, a
 recall or a layoff), OTHER. Each category comes with exclusion rules and examples drawn from errors outside the
-sample; the full guidelines are in \texttt{reports/round2/errors/annotation/A4\_guidelines.md}.
+sample; the rules, with dataset examples omitted, are shared in \texttt{docs/A4\_guidelines.md}.
 
 \paragraph{Changes from the analysis plan.} The plan (declared before any analysis was computed) suggested six
 categories (clear sentiment predicted neutral; cashtags, slang, emoji; sarcasm or irony; target-level sentiment
