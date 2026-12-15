@@ -1,0 +1,23 @@
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Strategy & Data & PhraseBank test & FiQA primary & FiQA headlines & FiQA posts \\
+\midrule
+Linear head & 100\% & +.041 {\scriptsize [$-$.006, +.086]} & +.034 {\scriptsize [$-$.005, +.076]} & $-$.006 {\scriptsize [$-$.065, +.055]} & +.066 {\scriptsize [+.024, +.110]} \\
+ & 50\% & +.046 {\scriptsize [+.004, +.085]} & +.022 {\scriptsize [$-$.009, +.056]} & $-$.013 {\scriptsize [$-$.062, +.035]} & +.052 {\scriptsize [+.008, +.098]} \\
+ & 25\% & +.048 {\scriptsize [+.010, +.086]} & $-$.009 {\scriptsize [$-$.048, +.029]} & $-$.022 {\scriptsize [$-$.080, +.037]} & +.009 {\scriptsize [$-$.040, +.060]} \\
+ & 10\% & +.045 {\scriptsize [+.002, +.084]} & $-$.007 {\scriptsize [$-$.059, +.042]} & $-$.033 {\scriptsize [$-$.080, +.014]} & +.017 {\scriptsize [$-$.058, +.091]} \\
+ & 5\% & +.051 {\scriptsize [+.006, +.094]} & $-$.008 {\scriptsize [$-$.051, +.037]} & $-$.028 {\scriptsize [$-$.080, +.024]} & +.023 {\scriptsize [$-$.031, +.076]} \\
+\addlinespace
+MLP head & 100\% & +.046 {\scriptsize [+.005, +.087]} & +.035 {\scriptsize [$-$.001, +.072]} & +.037 {\scriptsize [$-$.012, +.088]} & +.039 {\scriptsize [$-$.005, +.083]} \\
+ & 50\% & +.044 {\scriptsize [+.006, +.082]} & +.065 {\scriptsize [+.028, +.102]} & +.051 {\scriptsize [$-$.005, +.104]} & +.081 {\scriptsize [+.039, +.122]} \\
+ & 25\% & +.042 {\scriptsize [+.002, +.079]} & +.001 {\scriptsize [$-$.028, +.031]} & $-$.007 {\scriptsize [$-$.064, +.047]} & +.013 {\scriptsize [$-$.031, +.056]} \\
+ & 10\% & +.051 {\scriptsize [+.011, +.092]} & $-$.003 {\scriptsize [$-$.040, +.036]} & $-$.027 {\scriptsize [$-$.088, +.037]} & +.024 {\scriptsize [$-$.022, +.073]} \\
+ & 5\% & +.045 {\scriptsize [+.003, +.087]} & $-$.010 {\scriptsize [$-$.057, +.043]} & $-$.011 {\scriptsize [$-$.056, +.033]} & +.003 {\scriptsize [$-$.066, +.075]} \\
+\addlinespace
+LoRA & 100\% & $-$.001 {\scriptsize [$-$.026, +.027]} & +.020 {\scriptsize [$-$.008, +.048]} & +.000 {\scriptsize [$-$.040, +.041]} & +.032 {\scriptsize [$-$.001, +.066]} \\
+ & 50\% & $-$.016 {\scriptsize [$-$.044, +.011]} & +.006 {\scriptsize [$-$.025, +.038]} & $-$.018 {\scriptsize [$-$.064, +.029]} & +.021 {\scriptsize [$-$.019, +.061]} \\
+ & 25\% & $-$.020 {\scriptsize [$-$.050, +.010]} & +.012 {\scriptsize [$-$.014, +.039]} & $-$.005 {\scriptsize [$-$.047, +.040]} & +.024 {\scriptsize [$-$.008, +.053]} \\
+ & 10\% & $-$.004 {\scriptsize [$-$.031, +.023]} & $-$.017 {\scriptsize [$-$.051, +.021]} & $-$.025 {\scriptsize [$-$.070, +.018]} & $-$.010 {\scriptsize [$-$.051, +.037]} \\
+ & 5\% & +.011 {\scriptsize [$-$.022, +.045]} & $-$.020 {\scriptsize [$-$.056, +.016]} & $-$.065 {\scriptsize [$-$.115, $-$.013]} & +.008 {\scriptsize [$-$.038, +.056]} \\
+\bottomrule
+\end{tabular}

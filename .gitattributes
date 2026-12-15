@@ -1,0 +1,6 @@
+* text=auto
+*.sh text eol=lf
+/data/annotations/*.csv text eol=lf
+/data/processed/*.csv text eol=lf
+/data/review/*.csv text eol=lf
+*.pdf binary

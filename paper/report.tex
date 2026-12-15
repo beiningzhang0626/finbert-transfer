@@ -1,0 +1,464 @@
+\documentclass{article}
+\usepackage[final]{neurips_2024}
+% Course notice in place of the NeurIPS conference line (the style file itself is unmodified).
+\makeatletter
+\renewcommand{\@noticestring}{CS 601.471/671 NLP: Self-supervised Models. Final project report.}
+\makeatother
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts,amsmath,amssymb}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlength{\tabcolsep}{4pt}
+
+
+\input{generated/numbers.tex}
+
+\title{Custom project: Evaluating FinBERT's Generalization\\in Financial Sentiment Analysis}
+
+\author{%
+  Effram Wei\\ \texttt{ewei6@jh.edu} \And
+  Wynn Zhao\\ \texttt{szhao63@jh.edu} \And
+  Beining Zhang\\ \texttt{bzhang89@jh.edu}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Domain-adapted encoders such as FinBERT are widely used for financial sentiment analysis, but it is unclear how much
+of their advantage survives a matched comparison with BERT and whether it carries over to financial text that was
+labelled differently. We fine-tune both models on identical Financial PhraseBank data and test them on held-out
+PhraseBank sentences and, without any target supervision, on FiQA headlines and social-media posts. We vary the
+amount of training data (5--100\%) and the adaptation method (linear head, MLP head, LoRA) and test four
+pre-registered hypotheses in two rounds (5 and 10 seeds; 2,720 training runs). With a frozen encoder, FinBERT is
+ahead on PhraseBank by about four macro-F1 points at every data size; the two-level 95\% interval excludes zero in
+nine of ten head-by-size conditions, the exception being the linear head with all training data, where the
+pre-registered test (H1) falls just short, and a
+regularised logistic-regression probe on the same features shrinks the gap to under one point. The advantage does
+not grow when labelled data are scarce (H3). It is not smaller on social posts than on headlines (H2); in
+three-class scores it is larger, because FiQA uses a much narrower notion of ``neutral'' than PhraseBank and BERT
+stays in the neutral class more often on posts. LoRA raises both models and removes FinBERT's in-domain
+advantage, and the FiQA gap does not differ between methods (H4). In a threshold-free view, FinBERT ranks FiQA posts
+by sentiment more accurately than BERT in nearly every condition, against the premise of H2.
+Two annotators (Cohen's $\kappa$ = 0.84) attribute about half of each model's sampled FiQA errors to trading
+language in posts, and most PhraseBank errors on neutral sentences to words that sound polar out of context.
+\end{abstract}
+
+\section{Introduction}
+
+Financial text requires context-sensitive sentiment interpretation. A sentence about a narrowing loss can
+signal improvement, and an investor on social media may express a positive outlook as ``long \$AAPL''.
+Domain-adapted encoders learn from such specialised language by pretraining on in-domain text. FinBERT
+\citep{yang2020finbert} is BERT \citep{devlin2019bert} pretrained on corporate filings, earnings-call transcripts
+and analyst reports, and is widely used for financial sentiment \citep{huang2023finbert}. In practice, however, such a model is
+often fine-tuned on whatever labelled data exist, typically news sentences, and then applied to other text, such as headlines or social posts, that was labelled
+by other people under other guidelines.
+
+We ask: \emph{after fine-tuning on identical source data, does FinBERT retain an advantage over BERT, and does that
+advantage carry over to a separate financial sentiment dataset?} A fair answer has to separate the effect of
+pretraining from everything else. Both models must see the same labelled data, the same hyperparameter search and the
+same selection rule, and differences must be judged against seed-to-seed variation. Our proposal fixed four hypotheses:
+\textbf{H1} FinBERT outperforms BERT on held-out Financial PhraseBank \citep{malo2014good} sentences;
+\textbf{H2} its advantage is smaller on FiQA \citep{maia2018www} social-media posts than on news text (headlines);
+\textbf{H3} its advantage increases with only 25\% of the source training data (in round~2: as data shrink);
+\textbf{H4} the FinBERT--BERT gap on FiQA differs between head-only and LoRA \citep{hu2022lora} fine-tuning.
+
+We ran the study twice. Round~1 followed the proposal's design (25\% and 100\% of the training data, 5 epochs,
+5 instead of 3 seeds). Round~2, fixed in writing before its first run, repeats the tests with 10 seeds, five data
+sizes, longer training under a convergence gate, a second (MLP) head and a decision rule that includes seed
+variance. Our contributions are: (i)~a matched, pre-registered comparison of BERT and FinBERT across data sizes and
+three adaptation methods (Section~\ref{sec:results}); (ii)~evidence that cross-dataset transfer is limited mainly by
+a shift in what counts as \emph{neutral}, together with a threshold-free view in which FinBERT does transfer better
+on posts (Section~\ref{sec:h2}); and (iii)~a blinded manual error analysis of both models' mistakes
+(Section~\ref{sec:errors}). All results are reported, including those that go against the hypotheses.
+
+\section{Related work}\label{sec:related}
+
+\paragraph{Domain-adaptive pretraining.} \citet{gururangan2020dont} show that domain-adaptive pretraining helps across four
+domains (biomedical, computer science, news, reviews) in both high- and low-resource settings, which motivates
+H3. Our question is narrower: whether such an
+advantage persists when the downstream data, the search and the selection are identical, and when the evaluation
+data come from a different source within the domain.
+
+\paragraph{Financial language models.} We use the FinBERT model of \citet{yang2020finbert}, who pretrain on
+corporate filings, earnings-call transcripts and analyst reports, with BERT's vocabulary or their own (FinVocab);
+we use the released uncased FinVocab checkpoint. On analyst-report sentences, \citet{huang2023finbert} find
+FinBERT's advantage over BERT and other methods largest with small training samples. \citet{peng2021domain} compare BERT and FinBERT on sentiment, causality and
+numeral tasks: FinBERT further pretrained from BERT is best on most datasets, by under one macro-F1 point on
+average and often within seed variation, while the FinVocab model trained from scratch performs about as well as
+BERT. These evaluations train and test on splits of the same
+dataset; we test transfer to a dataset with different texts and labelling.
+
+\paragraph{Financial sentiment data.} Financial PhraseBank \citep{malo2014good} contains news sentences labelled by
+annotators with a finance background for their likely effect on the company. FiQA 2018 Task~1 \citep{maia2018www}
+scores headlines and microblog posts for the sentiment towards a target company on a continuous scale.
+
+\paragraph{Adaptation and evaluation.} Our comparison includes both frozen features and encoder adaptation.
+LoRA \citep{hu2022lora} adapts a frozen model through low-rank updates with few trainable parameters.
+We also examine how the classifier used to read out frozen features affects the H1 gap.
+When source and target differ in their class shares, predictions can be re-weighted with estimated target priors
+\citep{saerens2002adjusting}. This assumes that only the shares change, an assumption FiQA
+violates (Section~\ref{sec:discussion}).
+
+\section{Data}
+
+\paragraph{Financial PhraseBank.} We use \texttt{Sentences\_50Agree} (4,846 news sentences, labels negative /
+neutral / positive). Exact duplicates after NFKC normalisation, case folding and whitespace collapse are merged
+under the lowest ID; 143 near-duplicate pairs (normalised Levenshtein similarity $\geq 0.90$) were reviewed by
+hand and 27 merged; duplicate groups with conflicting labels are dropped (14 sentences). The 4,804 remaining
+sentences are split 80/10/10, stratified (seed 42): 3,843 train, 480 validation, 481 test. All splits are 59\%
+neutral.
+
+\paragraph{FiQA.} The official Task~1 training files contain 438 headline and 675 post records with
+target-level scores in $[-1,1]$. Scores map to negative ($s<-0.1$), neutral ($-0.1\le s\le 0.1$) or positive
+($s>0.1$); a text is kept when all its annotations map to the same label (13 texts dropped for conflicts, one
+near-duplicate merged; no overlap with PhraseBank). Texts with a single target form the \emph{primary} set
+(1,051 texts: 376 headlines, 675 posts); 48 agreeing multi-target headlines are evaluated separately. FiQA is
+used for evaluation only. Its label distribution differs sharply from PhraseBank's: 12\% of headlines and 5\% of
+posts are neutral, against 59\% of PhraseBank.
+
+\section{Methods}
+
+\paragraph{Models and adaptation.} We compare BERT-base (uncased) with FinBERT's released pretrained checkpoint
+(\texttt{yiyanghkust/finbert-pretrain}), each with its own tokenizer (maximum length 128; one PhraseBank sentence and
+no FiQA text is truncated) and a freshly initialised classifier on the final-layer \texttt{[CLS]} vector. FinBERT's
+checkpoint has no pooler, so neither model uses one. We use three adaptation methods, chosen to span the range from
+pure read-out to encoder adaptation: a \emph{linear head} on the frozen encoder (2,307 trainable parameters), an
+\emph{MLP head} (768--256--3, GELU; 198k), and \emph{LoRA} with $r{=}8$, $\alpha{=}16$ on the query and value
+projections of all layers plus the linear head (297k). Training uses AdamW (batch 16, weight decay 0.01), a linear
+schedule with 10\% warm-up, gradient clipping at 1.0 and head dropout 0.1.
+
+\paragraph{Round 1.} Training fractions 25\% and 100\%, seeds 42--46, 5 epochs. Learning-rate grids were extended
+by a pre-declared grid-edge rule (a selection at the edge of the grid adds the next value, at most twice) to
+$\{10^{-4},\dots,3\cdot10^{-2}\}$ (head) and $\{6.7\cdot10^{-5},\dots,9\cdot10^{-3}\}$ (LoRA); 220 runs.
+
+\paragraph{Round 2.} Fractions 5, 10, 25, 50, 100\% (192 to 3,843 sentences), drawn per seed as nested stratified
+subsets shared by both models; seeds 42--51. Heads are trained on cached \texttt{[CLS]} vectors of the frozen
+encoder in evaluation mode (round~1 kept encoder dropout on, so this is a different regime, not a longer round~1)
+for 100 epochs, LoRA for 20; every run gets at least 600 optimiser steps. These budgets result from a convergence
+gate (at most 20\% of selections at the last epoch and at most 0.003 mean validation gain over the last fifth of
+training), which doubled every budget once. Final grids after the grid-edge rule, in steps of about $3\times$:
+linear head $3\cdot10^{-5}$ to $0.9$ (10 values), MLP head $3\cdot10^{-5}$ to $0.09$ (8), LoRA $2\cdot10^{-5}$ to
+$9\cdot10^{-3}$ (7). Round~2 has \NRunsTwo{} training runs.
+
+\paragraph{Selection and tests.} For each model, strategy, fraction and seed, the learning rate and epoch with the
+best PhraseBank \emph{validation} macro-F1 are selected; FiQA and PhraseBank test are never used to choose
+anything. The primary metric is three-class macro-F1. The gap $\Delta = \text{F1}_{\text{FinBERT}} - \text{F1}_{\text{BERT}}$
+is computed within each seed and averaged over seeds. H1 uses the linear head at 100\%; H2 compares
+$\Delta$ on posts and on headlines (primary set, 100\%); H3 compares 25\% with 100\% in round~1 and tests the
+least-squares slope of $\Delta$ on $\ln(\text{fraction})$ over five fractions in round~2; H4 compares $\Delta$ on
+FiQA between LoRA and the linear head at 100\% and at 25\%. Round~1 calls a hypothesis supported when the estimate
+has the predicted sign, every seed agrees, and a 95\% bootstrap interval over evaluation examples excludes zero.
+Round~2 uses a two-level bootstrap (resample seeds, then examples; 2,000 resamples), which includes training
+randomness. Secondary analyses (prior-shift correction, rank correlation, neutral-band sensitivity, an
+all-annotator-agreement test subset, tokenisation statistics, a logistic-regression probe, the manual error
+analysis) were declared before they were computed and were not allowed to change a verdict.
+
+\section{Results}\label{sec:results}
+
+\begin{table}[t]
+\centering\small
+\input{generated/tab_hyp.tex}
+\caption{Hypothesis tests. $\Delta$ = FinBERT $-$ BERT macro-F1, paired within seed. Round 1: example bootstrap,
+all seeds must agree in sign. Round 2: two-level (seed and example) bootstrap. $^{\ast}$Interval excludes zero in
+the direction opposite to the prediction. For H3 a negative round-1 value and a positive round-2 value both mean the
+advantage is larger with \emph{more} data.}
+\label{tab:hyp}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\input{generated/tab_main.tex}
+\caption{Round-2 macro-F1 (mean over 10 seeds) and the FinBERT $-$ BERT gap. Other fractions, standard deviations
+and intervals: Appendix, Tables~\ref{tab:full} and \ref{tab:scores}.}
+\label{tab:main}
+\end{table}
+
+Table~\ref{tab:hyp} gives the verdicts, Table~\ref{tab:main} the scores and Figure~\ref{fig:gap} the gap across
+data sizes.
+
+\paragraph{H1: a consistent but modest in-domain advantage.} With a frozen encoder, FinBERT is ahead on
+PhraseBank test in both rounds: \HoneOne{} \HoneOneCI{} in round~1 (supported) and \HoneTwo{} \HoneTwoCI{} in
+round~2, positive in all \HoneTwoPos{} seeds (per-seed gaps $+0.025$ to $+0.057$) but with an interval that just
+includes zero. The average gap is $+0.04$ to $+0.05$ at every fraction and with either head (Figure~\ref{fig:gap});
+its interval excludes zero at the four smaller fractions of the linear head and at all five of the MLP head, with
+9 or 10 of 10 seeds positive in each condition. It is \HoneAllAgree{} on the 220 test sentences on which all
+annotators agreed. Its size depends on how the linear read-out is trained, however. An L2-regularised
+logistic-regression probe on the same features, with its regularisation chosen on validation, narrows the gap to
+\ProbeGapPB{} at 100\% of the data (a single deterministic fit, since the training set is then the same for every
+seed); at the smaller fractions the probe gap stays between $+0.03$ and $+0.05$ (Appendix, Table~\ref{tab:probe}).
+At 100\% the probe scores \ProbeMinusHeadBertFull{} above BERT's trained head on test and \ProbeMinusHeadFinFull{}
+relative to FinBERT's, so with all data the trained linear head under-reads BERT's features rather than FinBERT's.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_gap_fraction.pdf}
+\caption{FinBERT $-$ BERT macro-F1 gap against the number of PhraseBank training sentences (log scale), round 2,
+mean over 10 seeds with two-level 95\% intervals. Points are offset horizontally for legibility.}
+\label{fig:gap}
+\end{figure}
+
+\paragraph{H3: no extra advantage with little data.} On PhraseBank the gap is flat, about $+0.04$ to $+0.05$ from
+192 to 3,843 training sentences (Figure~\ref{fig:gap}, left); the slope on $\ln(\text{fraction})$ is \HthreePBTwo{}
+\HthreePBTwoCI{}. On FiQA the gap is, if anything, larger with more data (slope \HthreeFQTwo{} \HthreeFQTwoCI{};
+round~1: \HthreeFQOne{} \HthreeFQOneCI{}). Domain pretraining does not substitute for labelled examples in this
+range: from 100\% to 5\% of the data, BERT's linear head loses 0.13 and FinBERT's 0.12 macro-F1 on PhraseBank test.
+
+\paragraph{H2: the opposite of the prediction, explained by the neutral class.}\label{sec:h2} FinBERT's FiQA
+advantage is larger on posts than on headlines: the contrast is \HtwoOne{} \HtwoOneCI{} in round~1 and \HtwoTwo{}
+\HtwoTwoCI{} in round~2, where the interval excludes zero in the wrong direction. Figure~\ref{fig:neutral}a shows
+why three-class scores on FiQA are hard to read. Trained on PhraseBank, where 59\% of sentences are neutral, both
+models label 46\% of FiQA headlines and 72--79\% of posts neutral, whereas only 12\% and 5\% are. Most FiQA errors
+are therefore polar texts called neutral, and FiQA macro-F1 (0.20--0.48 for the linear head at 100\%) largely measures how
+often a model leaves the neutral class. On posts BERT stays in it more often than FinBERT (79\% against 72\%),
+which contributes to FinBERT's larger three-class gap on posts. Under views that remove or correct the neutral
+decision, the contrast is no longer distinguishable from zero (Figure~\ref{fig:neutral}b): \HtwoPol{} in the
+polarity view, \HtwoSpear{} for the rank correlation with the continuous FiQA scores, and \HtwoOracle{} after
+re-weighting the predictions with the true FiQA class shares (an upper bound, since it uses target labels). The data
+therefore do not support H2. They also give no sign that FinBERT's advantage fades on informal text: in the rank
+view FinBERT orders posts better than BERT (Spearman $\rho$ \RhoLinPostFin{} against \RhoLinPostBert{}, gap
+\RhoLinPostGap{} \RhoLinPostGapCI{}; headlines \RhoLinHeadGap{} \RhoLinHeadGapCI{}), and this holds in
+\RhoPostPos{} of \RhoPostCells{} strategy--fraction conditions, with the interval excluding zero in \RhoPostSig{}
+(Appendix, Table~\ref{tab:spearman}). On headlines the rank gap is positive in \RhoHeadPos{} of 15 conditions but
+never distinguishable from zero. Tokenisation offers no explanation: FinBERT's vocabulary splits 33.4\% of post
+words into several pieces, BERT's 33.5\%. On the 48 agreeing multi-target headlines, evaluated separately, the gap is $+.106$ [$-.040$, $+.273$]
+for the linear head and $+.021$ [$-.101$, $+.146$] for LoRA at 100\%; with only six neutral texts the intervals are too
+wide to interpret.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_neutral.pdf}
+\caption{(a) Share of FiQA primary texts labelled neutral by the gold standard and by each model (linear head,
+100\%, mean and SD over 10 seeds). (b) The H2 contrast (negative = smaller advantage on posts, as predicted) under
+the main and the declared secondary views, with two-level 95\% intervals. $^\dagger$The EM estimate of FiQA's
+class shares misses the gold neutral share by far more than the pre-declared tolerance of 0.10 (for posts it
+estimates 64--76\% neutral against 5\%), so this row is reported but not interpreted.}
+\label{fig:neutral}
+\end{figure}
+
+\paragraph{H4: LoRA closes the in-domain gap but does not change the FiQA gap.} LoRA lifts both models well
+above the frozen-encoder heads (PhraseBank test \BertLoraPBFull{} and \FinLoraPBFull{} at 100\%, against
+\BertLinPBFull{} and \FinLinPBFull{}), and FinBERT's PhraseBank advantage disappears: \GapLoraPBFull{}
+\GapLoraPBFullCI{} at 100\% and between $-0.02$ and $+0.01$ at the smaller fractions (Figure~\ref{fig:gap}). The
+FiQA gap is small under both methods, so the H4 contrast is \HfourATwo{} \HfourATwoCI{} at 100\% and \HfourBTwo{}
+\HfourBTwoCI{} at 25\% (round~1: \HfourAOne{} and \HfourBOne{}, also not supported). LoRA also labels fewer FiQA
+posts neutral (BERT \NeuLoraPostBert{}, FinBERT \NeuLoraPostFin{}, against \NeuLinPostBert{} and \NeuLinPostFin{}
+for the linear head). LoRA at the top of its learning-rate range is unstable: at $3\cdot10^{-3}$ and 100\% data,
+\CollapseFullHere{} of \CollapseFullN{} re-runs collapsed to predicting only neutral, on partly different seeds than
+in round~1; validation-based selection avoids these runs.
+
+\subsection{Manual error analysis}\label{sec:errors}
+
+To see \emph{why} the models fail, we annotated the errors of the main condition (linear head, 100\%, seed 42).
+The analysis code drew a random sample of 50 errors per model and evaluation set (out of 98 and 87 PhraseBank test
+errors for BERT and FinBERT, and 740 and 673 on the FiQA primary set). Two annotators labelled the samples
+independently in separate sheets, blind to which model made each error; texts that both models got wrong with the
+same prediction were labelled once (181 items for 200 errors). Each item received one of nine causes from a written
+codebook, assigned by a fixed order of precedence (Appendix~\ref{app:codebook}). Agreement before adjudication is
+Cohen's $\kappa$ = 0.84 \citep{cohen1960coefficient} (95\% bootstrap interval 0.77--0.89; identical labels on 157
+of 181 items). Agreement is higher on PhraseBank (0.89)
+than on FiQA (0.73), where 10 of the 17 disagreements are about whether a text also carries an opposing signal
+(MIXED) or is mainly about another asset (TARGET), two causes that take precedence over the rest. Disagreements were then resolved by discussion. Two facts follow from the samples
+without annotation: on FiQA, 42 of 50 sampled errors for each model are polar texts predicted neutral, whereas on
+PhraseBank about half of the sampled errors (24 of 50 for BERT, 18 for FinBERT) go the other way, neutral sentences
+predicted positive or negative.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{PhraseBank test} & \multicolumn{2}{c}{FiQA primary} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Cause (precedence order) & BERT & FinBERT & BERT & FinBERT \\
+\midrule
+GOLD: gold label questionable & 1 & 0 & 0 & 1 \\
+TARGET: label is about another company & -- & -- & 0 & 1 \\
+MIXED: positive and negative signals & 0 & 1 & 3 & 5 \\
+OVERREAD: neutral fact read as polar & 21 & 16 & 0 & 0 \\
+TRADING: trading jargon, slang, figurative & 0 & 0 & 27 & 26 \\
+FIGURES: direction of a financial figure & 9 & 7 & 3 & 5 \\
+EXPLICIT: evaluative word missed & 8 & 11 & 5 & 3 \\
+EVENT: meaning of a business event & 7 & 13 & 12 & 9 \\
+OTHER & 4 & 2 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Causes of errors after adjudication, counts out of 50 sampled errors per column (linear head, 100\%, seed
+42); a text in both models' samples counts in both columns.}
+\label{tab:errors}
+\end{table}
+
+The two evaluation sets fail for different reasons (Table~\ref{tab:errors}). On PhraseBank, OVERREAD accounts for
+21 of BERT's 24 and 16 of FinBERT's 18 errors on neutral sentences: a fact or plan containing a word such as
+\emph{expand}, \emph{acquisitions} or \emph{stop} is read as polar. The remaining PhraseBank errors are polar sentences,
+mostly predicted neutral, whose sentiment lies in a business event, an evaluative word or the direction of a figure.
+On FiQA, trading language is the largest cause for both models (27 and 26 of 50 errors, all but one in posts, and
+24 and 25 of them polar texts predicted neutral); it never occurs among the PhraseBank errors, because news
+sentences do not use it. Questionable gold labels and labels about another asset together explain at most two
+errors per column, so the FiQA errors are not mainly label noise. The two models differ by at most six items
+per cause (EVENT on PhraseBank), which at 50 errors per column should not be interpreted.
+
+\section{Discussion}\label{sec:discussion}
+
+\paragraph{What domain pretraining buys in-domain.} With a frozen encoder FinBERT is ahead on PhraseBank by about
+four macro-F1 points, at every data size and with either head, consistent with the in-domain gains reported for
+domain-adaptive pretraining \citep{gururangan2020dont,yang2020finbert}. Two observations limit this. Its size
+depends on the read-out: with all training data a regularised probe gives under one point, because the trained head
+under-reads BERT's features. This shows that the measured gap depends on the read-out in our experiments. The
+advantage vanishes once the encoder can adapt: with about 0.3\% of the parameters trainable through LoRA, BERT
+matches FinBERT, in line with \citet{peng2021domain}, who find the FinVocab model no better than BERT after
+fine-tuning. In our experiments, FinBERT's advantage is concentrated in the frozen-feature setting.
+
+\paragraph{Pretraining does not replace labels.} H3 assumed, following reports of large gains with small samples
+\citep{huang2023finbert}, that pretraining substitutes for labelled data. Between 192 and 3,843 sentences it does
+not: both models lose accuracy at nearly the same rate. Seed variance matters here: the round-1 H1 verdict (5 seeds,
+example bootstrap) is significant, whereas the round-2 verdict (10 seeds, two-level bootstrap) is not.
+The rounds also differ in training, so this comparison alone does not isolate the effect of seed variance.
+
+\paragraph{Transfer to FiQA is limited by what counts as neutral.} FiQA scores are low for both models (three-class
+macro-F1 of 0.31--0.34 for the linear head and 0.38--0.41 for LoRA at 100\%) mainly because of a label-definition
+shift: PhraseBank calls 59\% of sentences neutral, FiQA's annotators 5--12\% of texts, and the models inherit
+PhraseBank's threshold. This is not a pure prior shift: FiQA scores sentiment towards a target on a continuous scale
+and the neutral band is narrow, so the relation between text and label changes as well. Prior-correction methods
+\citep{saerens2002adjusting} assume that only the class shares change, which is consistent
+with our EM estimate failing to recover FiQA's class shares. Measured without a threshold, FinBERT transfers better than BERT on posts:
+its polarity scores correlate more strongly with the FiQA annotations in almost every condition, including under
+LoRA (\RhoLoraPostGap{} \RhoLoraPostGapCI{}), where its in-domain advantage is gone. H2 assumed that report-based
+pretraining fits formal text better than social media; FinBERT's vocabulary splits post words about as often as
+BERT's, and the rank view points the other way. The error analysis locates the shift: about half of
+both models' sampled FiQA errors are posts whose sentiment is carried by trading language, mostly predicted neutral
+(Table~\ref{tab:errors}), so FinBERT's better ranking of posts does not lift them over PhraseBank's threshold.
+
+\section{Limitations}\label{sec:limits}
+
+\textbf{Optimisation.} After the permitted extensions, the linear head still picks the largest learning rate in 4 of
+50 BERT groups, and four of the six strategy--model pairs miss the late-gain part of the convergence gate (validation
+F1 still rising by 0.0030--0.0081 over the last fifth of training, against a limit of 0.003; at most 6\% of their
+selections fall on the final epoch). Three of the four are BERT, so these limits, like the probe result, may
+understate BERT. \textbf{Test size.} PhraseBank test has 481 sentences, so a four-point gap is close to what the
+bootstrap can resolve. \textbf{Labels.} FiQA labels are target-level judgements mapped to three classes with a
+fixed band; classifiers see the raw text. Posts and headlines also differ in topic and length, not only in register.
+\textbf{Pretraining overlap.} FinBERT's pretraining corpus is not public, so overlap with PhraseBank cannot be ruled
+out. \textbf{Machines.} Round~1 ran on one GPU, round~2 on another; four retrained round-1 runs agree within 0.016
+macro-F1 and ten LoRA runs at 25\% within 0.020, but LoRA at its largest learning rate collapses on different seeds
+on the two machines. \textbf{Error analysis.} The annotated errors come from one condition and one seed, 50 per
+model and dataset, so the counts are descriptive. The nine categories replaced the six suggested in our analysis plan
+and were written after reading the sampled errors, so the codebook was developed on the data it labels and $\kappa$
+measures agreement under that codebook. Annotators saw the gold label and the prediction, which can steer the choice
+of cause, and one annotator had seen a discussion of five of the sampled texts before annotating. These changes were
+fixed before annotation began (Appendix~\ref{app:codebook}).
+
+\section{Conclusion and future work}
+
+After fine-tuning on identical PhraseBank data, FinBERT keeps a small in-domain advantage over BERT only while its
+encoder is frozen (H1: consistent in direction, significant in round~1, not in round~2), and the size of that
+advantage depends on how the classifier head is trained. The advantage does not grow with less labelled data
+(H3), is not smaller on FiQA posts than on headlines (H2), and does not differ between head-only and LoRA adaptation
+on FiQA (H4). Three-class transfer to FiQA is limited mainly by a mismatch in what counts as neutral. Measured
+without that threshold, FinBERT orders FiQA posts by sentiment better than BERT in nearly every condition, so its
+pretraining does carry over to informal financial text, but not in a way that three-class scores on a differently
+labelled dataset reveal. Comparisons of domain-adapted encoders should therefore include adapted encoders and
+threshold-free transfer measures. Future work: (i)~calibrate the neutral threshold with a small number of labelled
+target examples; (ii)~give the
+classifier the FiQA target, since labels are target-level; (iii)~compare encoders pretrained on financial news
+or social media under the same protocol; (iv)~extend the error
+analysis to LoRA and to more seeds.
+
+\section*{Contributions}
+
+\textbf{Beining Zhang:} initial experiment design and pipeline implementation; data collection, cleaning and
+near-duplicate review; round-1 training, evaluation and result analysis; manuscript review and
+reference checking.
+\textbf{Effram Wei:} HPC compute set-up, running GPU-based experiments, generation of figures, and drafting of the report.
+\textbf{Wynn Zhao:} manual error analysis (codebook, blinded annotation sheets, annotation, agreement and
+adjudication); revision of the final report (template, related work, discussion, limitations); presentation.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\clearpage
+\appendix
+\section{Additional results}
+
+\begin{table}[!htb]
+\centering\scriptsize
+\input{generated/tab_full.tex}
+\caption{Round 2: FinBERT $-$ BERT macro-F1 gap with two-level 95\% intervals, all strategies and fractions.}
+\label{tab:full}
+\end{table}
+
+\begin{table}[!htb]
+\centering\scriptsize
+\input{generated/tab_scores.tex}
+\caption{Round 2: macro-F1 per model, mean (SD) over 10 seeds.}
+\label{tab:scores}
+\end{table}
+
+\begin{table}[!htb]
+\centering\small
+\input{generated/tab_diag.tex}
+\caption{H1 and H2 under the declared secondary views (round 2, linear head, 100\%), two-level 95\% intervals.
+The prior correction re-weights FiQA predictions by target/source class shares after temperature calibration on
+PhraseBank validation \citep{saerens2002adjusting}. $^\dagger$Not interpreted (see Figure~\ref{fig:neutral}).}
+\label{tab:diag}
+\end{table}
+
+\begin{table}[!htb]
+\centering\scriptsize
+\input{generated/tab_spearman.tex}
+\caption{Round 2: Spearman correlation between $p(\text{positive}) - p(\text{negative})$ and the mean FiQA score
+(primary set), mean over 10 seeds, and the FinBERT $-$ BERT gap with two-level 95\% intervals.}
+\label{tab:spearman}
+\end{table}
+
+\begin{table}[!htb]
+\centering\small
+\input{generated/tab_probe.tex}
+\caption{Logistic-regression probe on the cached round-2 features versus the selected linear heads (mean over
+10 seeds; at 100\% the training set is the same for every seed, so the probe is one fit). ``Head val'' is optimistic
+because the head selects over learning rate and epoch on the same validation set; compare test scores with
+Table~\ref{tab:scores}.}
+\label{tab:probe}
+\end{table}
+
+\clearpage
+\section{Error-analysis codebook and changes from the plan}\label{app:codebook}
+
+\paragraph{Codebook.} Annotators go down the list and take the first category that applies: GOLD (the gold label
+itself is doubtful; the annotator would give another label and expects most finance readers to agree); TARGET
+(FiQA only; the label is about a company the text is not mainly about); MIXED (the text has both a positive and a
+negative signal); then, if gold is neutral, OVERREAD (a word that sounds positive or negative on its own in a
+factual statement), else OTHER; if gold is polar, TRADING (trading jargon, positions, chart talk, slang, figurative
+language, emoji), FIGURES (the label depends on whether a financial figure rose or fell or is good or bad), EXPLICIT
+(an everyday evaluative word the model missed), EVENT (the meaning of a business event such as an order, a deal, a
+recall or a layoff), OTHER. Each category comes with exclusion rules and examples drawn from errors outside the
+sample; the full guidelines are in \texttt{reports/round2/errors/annotation/A4\_guidelines.md}.
+
+\paragraph{Changes from the analysis plan.} The plan (declared before any analysis was computed) suggested six
+categories (clear sentiment predicted neutral; cashtags, slang, emoji; sarcasm or irony; target-level sentiment
+differs from the overall tone; gold label questionable; other) and asked two people to label the same files
+independently and report $\kappa$. We changed the following before annotation began, after reading all 200 sampled
+errors: (1)~``clear sentiment predicted neutral'' describes the outcome, which follows from gold and prediction, not
+a cause, so it was dropped; (2)~about half of the PhraseBank errors are neutral sentences predicted polar, which no
+suggested category covered, so OVERREAD was added; (3)~comparisons of figures and mixed signals were frequent, so
+FIGURES and MIXED were added; (4)~sarcasm was almost absent, so it was folded with slang and emoji into TRADING;
+(5)~implicit sentiment was split into EVENT; (6)~one label per item, assigned by precedence, instead of free choice;
+(7)~annotators are blind to the model, see the FiQA target and score, and texts with the same error from both models
+are labelled once (181 items); (8)~the samples are the round-2 samples (\texttt{reports/round2/errors/}) rather than
+the round-1 ones. No practice round was held; the written guidelines are the only shared training.
+\paragraph{Agreement and adjudication.} Cohen's $\kappa$ was computed on the labels as submitted. The 24
+disagreements, and five agreed items whose note named an earlier category as an alternative, were resolved by
+discussion (\texttt{scripts/a4\_analyze.py}); one item received a label neither annotator had chosen (FIGURES for a
+plain market decline). In resolving disagreements the annotators read MIXED as requiring the model to take the
+opposing side, so a polar text predicted neutral was not MIXED; one agreed item labelled MIXED with a neutral
+prediction was left as annotated.
+
+\end{document}

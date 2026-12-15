@@ -1,0 +1,25 @@
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{PhraseBank test} & \multicolumn{2}{c}{FiQA headlines} & \multicolumn{2}{c}{FiQA posts} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+Strategy & Data & BERT & FinBERT & BERT & FinBERT & BERT & FinBERT \\
+\midrule
+Linear head & 100\% & .740 {\scriptsize(.011)} & .780 {\scriptsize(.008)} & .482 {\scriptsize(.057)} & .476 {\scriptsize(.021)} & .195 {\scriptsize(.035)} & .261 {\scriptsize(.023)} \\
+ & 50\% & .718 {\scriptsize(.017)} & .764 {\scriptsize(.013)} & .471 {\scriptsize(.047)} & .458 {\scriptsize(.040)} & .206 {\scriptsize(.054)} & .258 {\scriptsize(.058)} \\
+ & 25\% & .687 {\scriptsize(.018)} & .735 {\scriptsize(.013)} & .456 {\scriptsize(.051)} & .435 {\scriptsize(.058)} & .214 {\scriptsize(.048)} & .223 {\scriptsize(.077)} \\
+ & 10\% & .654 {\scriptsize(.019)} & .698 {\scriptsize(.024)} & .444 {\scriptsize(.040)} & .411 {\scriptsize(.038)} & .203 {\scriptsize(.074)} & .220 {\scriptsize(.076)} \\
+ & 5\% & .611 {\scriptsize(.026)} & .662 {\scriptsize(.033)} & .396 {\scriptsize(.033)} & .368 {\scriptsize(.057)} & .178 {\scriptsize(.069)} & .201 {\scriptsize(.073)} \\
+\addlinespace
+MLP head & 100\% & .742 {\scriptsize(.020)} & .789 {\scriptsize(.015)} & .437 {\scriptsize(.030)} & .475 {\scriptsize(.030)} & .188 {\scriptsize(.024)} & .226 {\scriptsize(.055)} \\
+ & 50\% & .719 {\scriptsize(.016)} & .763 {\scriptsize(.016)} & .439 {\scriptsize(.048)} & .490 {\scriptsize(.045)} & .160 {\scriptsize(.042)} & .241 {\scriptsize(.043)} \\
+ & 25\% & .695 {\scriptsize(.027)} & .736 {\scriptsize(.021)} & .458 {\scriptsize(.051)} & .451 {\scriptsize(.047)} & .197 {\scriptsize(.056)} & .210 {\scriptsize(.034)} \\
+ & 10\% & .652 {\scriptsize(.021)} & .703 {\scriptsize(.019)} & .437 {\scriptsize(.069)} & .410 {\scriptsize(.040)} & .172 {\scriptsize(.052)} & .196 {\scriptsize(.074)} \\
+ & 5\% & .616 {\scriptsize(.023)} & .661 {\scriptsize(.025)} & .382 {\scriptsize(.039)} & .370 {\scriptsize(.047)} & .196 {\scriptsize(.051)} & .199 {\scriptsize(.085)} \\
+\addlinespace
+LoRA & 100\% & .848 {\scriptsize(.009)} & .847 {\scriptsize(.011)} & .521 {\scriptsize(.027)} & .521 {\scriptsize(.024)} & .308 {\scriptsize(.022)} & .340 {\scriptsize(.028)} \\
+ & 50\% & .840 {\scriptsize(.012)} & .824 {\scriptsize(.012)} & .526 {\scriptsize(.040)} & .508 {\scriptsize(.038)} & .288 {\scriptsize(.033)} & .309 {\scriptsize(.039)} \\
+ & 25\% & .823 {\scriptsize(.017)} & .803 {\scriptsize(.024)} & .512 {\scriptsize(.041)} & .507 {\scriptsize(.044)} & .280 {\scriptsize(.044)} & .304 {\scriptsize(.041)} \\
+ & 10\% & .786 {\scriptsize(.017)} & .783 {\scriptsize(.016)} & .511 {\scriptsize(.036)} & .485 {\scriptsize(.046)} & .303 {\scriptsize(.066)} & .294 {\scriptsize(.054)} \\
+ & 5\% & .742 {\scriptsize(.021)} & .753 {\scriptsize(.022)} & .494 {\scriptsize(.035)} & .430 {\scriptsize(.049)} & .287 {\scriptsize(.066)} & .295 {\scriptsize(.059)} \\
+\bottomrule
+\end{tabular}

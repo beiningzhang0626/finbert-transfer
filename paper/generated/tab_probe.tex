@@ -1,0 +1,13 @@
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{BERT} & \multicolumn{3}{c}{FinBERT} & Probe $\Delta$ \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Data & Probe val & Head val & Probe test & Probe val & Head val & Probe test & PB test \\
+\midrule
+100\% & .723 & .743 & .762 & .788 & .812 & .770 & +.008 \\
+50\% & .711 & .725 & .725 & .770 & .792 & .764 & +.039 \\
+25\% & .685 & .706 & .700 & .756 & .780 & .728 & +.028 \\
+10\% & .660 & .683 & .656 & .718 & .738 & .695 & +.039 \\
+5\% & .618 & .645 & .612 & .674 & .700 & .658 & +.046 \\
+\bottomrule
+\end{tabular}

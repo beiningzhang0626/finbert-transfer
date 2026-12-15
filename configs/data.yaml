@@ -1,0 +1,54 @@
+# Data preparation config. All paths are relative to the project root.
+
+sources:
+  phrasebank:
+    url: https://huggingface.co/datasets/takala/financial_phrasebank/resolve/main/data/FinancialPhraseBank-v1.0.zip?download=true
+    dest: data/raw/phrasebank/FinancialPhraseBank-v1.0.zip
+    sha256: 0e1a06c4900fdae46091d031068601e3773ba067c7cecb5b0da1dcba5ce989a6
+  fiqa_headline:
+    # The official Google Drive link on sites.google.com/view/fiqa returns 404 (checked 2026-11-29).
+    # This GitHub mirror keeps the original file names; record counts match the FiQA paper (438 / 675).
+    url: https://raw.githubusercontent.com/dayanfcosta/fiqa-2018-task1/master/datasets/task1_headline_ABSA_train.json
+    dest: data/raw/fiqa/task1_headline_ABSA_train.json
+    sha256: 24bfd3dd662a22c95dbe2d2c86ac2ea75408dafb1027246ed27b53b5c7bad821
+  fiqa_post:
+    url: https://raw.githubusercontent.com/dayanfcosta/fiqa-2018-task1/master/datasets/task1_post_ABSA_train.json
+    dest: data/raw/fiqa/task1_post_ABSA_train.json
+    sha256: 7a6490b1b765ac74a8933355d482c3ce7994780b2d961027d4b28a9c751b4998
+
+phrasebank:
+  zip_path: data/raw/phrasebank/FinancialPhraseBank-v1.0.zip
+  member: FinancialPhraseBank-v1.0/Sentences_50Agree.txt
+  encoding: latin-1          # the file is not valid UTF-8
+  expected_count: 4846
+
+fiqa:
+  files:                     # text_type -> path (order defines the "lowest source ID" across types)
+    headline: data/raw/fiqa/task1_headline_ABSA_train.json
+    post: data/raw/fiqa/task1_post_ABSA_train.json
+  expected_records:
+    headline: 438
+    post: 675
+  score_range: [-1.0, 1.0]   # valid scores, inclusive
+  neutral_band: 0.1          # negative: s < -0.1 | neutral: -0.1 <= s <= 0.1 | positive: s > 0.1
+
+normalization:               # used for duplicate matching only; models see the original text
+  unicode_form: NFKC
+  casefold: true
+  collapse_whitespace: true
+
+dedup:
+  # exact_only: merge exact normalized matches only; near-duplicate candidates are listed but not applied.
+  # review:     also apply the merge/keep decisions in data/review/near_dup_review.csv (every row must be filled).
+  near_dup_mode: review      # reviewed 2026-11-29 (144 pairs: 28 merge, 116 keep)
+  similarity_threshold: 0.90 # normalized Levenshtein similarity = 1 - dist / max(len_a, len_b)
+
+splits:
+  seed: 42
+  ratios: {train: 0.8, val: 0.1, test: 0.1}
+  train_fractions: [0.25]    # stratified subsets of the PhraseBank train split, each drawn from the full train split
+  subset_seed: 42
+
+outputs:
+  review_dir: data/review
+  processed_dir: data/processed

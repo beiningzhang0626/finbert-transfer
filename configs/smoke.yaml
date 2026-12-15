@@ -1,0 +1,69 @@
+# End-to-end smoke test of the round-2 code path on a tiny grid (not an experiment; results are meaningless).
+#   python scripts/run_experiments.py --config configs/smoke.yaml && python scripts/evaluate.py --config configs/smoke.yaml
+#   python scripts/summarize.py --config configs/smoke.yaml && python scripts/secondary.py --config configs/smoke.yaml
+# Then delete outputs/smoke and reports/smoke.
+
+data:
+  manifest: data/processed/data_manifest.csv
+  split_hashes: data/processed/split_hashes.json
+  subsets: data/processed/train_subsets_r2.csv
+  subset_seed: 42
+
+output_dir: outputs/smoke
+reports_dir: reports/smoke
+
+models:
+  bert:
+    hf_name: google-bert/bert-base-uncased
+    revision: 86b5e0934494bd15c9632b12f734a8a67f723594
+  finbert:
+    hf_name: yiyanghkust/finbert-pretrain
+    revision: 88ab954a39ea6d3ce2b62cff086dd5ad1172c664
+    do_lower_case: true
+local_model_dir: models
+
+seeds: [42, 43]
+fractions: [1.0, 0.25, 0.05]
+
+strategies:
+  head_only: {kind: head_only, cached_features: true, max_epochs: 5, learning_rates: [1.0e-3, 1.0e-2]}
+  head_only_mlp: {kind: head_only, cached_features: true, head: {hidden: 256}, max_epochs: 5, learning_rates: [1.0e-3]}
+  lora: {kind: lora, max_epochs: 1, learning_rates: [1.0e-3], r: 8, alpha: 16, dropout: 0.1, target_modules: [query, value]}
+
+training:
+  batch_size: 16
+  eval_batch_size: 64
+  max_length: 128
+  max_epochs: 1
+  min_steps: 30
+  weight_decay: 0.01
+  no_decay_bias_and_norm: true
+  scheduler: linear
+  warmup_ratio: 0.1
+  grad_clip: 1.0
+  head_dropout: 0.1
+  head_init_std: 0.02
+  freeze_encoder_dropout: true
+  fp16: false
+  num_workers: 0
+  deterministic: true
+  device: auto
+
+selection:
+  allow_incomplete_groups: false
+  max_grid_extensions: 2
+  grid_extensions_used: {head_only: 0, head_only_mlp: 0, lora: 0}
+  convergence: {max_last_epoch_share: 0.2, max_late_gain: 0.003}
+
+analysis:
+  treatment: finbert
+  baseline: bert
+  hypothesis_set: round2
+  decision_rule: two_level
+  bootstrap_resamples: 50
+  bootstrap_seed: 0
+  ci_level: 0.95
+  min_class_support: 10
+  error_sample_size: 50
+  error_sample_seed: 42
+  error_source: {strategy: head_only, fraction: 1.0, seed: 42}

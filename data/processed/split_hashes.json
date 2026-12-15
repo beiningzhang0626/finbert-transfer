@@ -1,0 +1,10 @@
+{
+  "data_version": "da44f5e2aec4",
+  "hashes": {
+    "pb_train": "06adf5badccfef502b4829f33ac3eefcfe7942c49a75bb3f165b06110d8ab26f",
+    "pb_val": "791884ed8c8eb9ee28a54ff63f92228f7efeb25bb70ea0068301fdc4872ec7e3",
+    "pb_test": "71516d2246fd43d192f266a27dda4b9125a309b70d2169ffc2c609b9ea24c171",
+    "pb_train_f025": "8adacf6a781b89c0ac3bc80b8a896c7763cb302ffcb70d12c15439894fc990a9",
+    "fiqa_eval": "6b11901f726604527032ba5b807430489a581d051dcaacd8cbc9410b39f567c0"
+  }
+}

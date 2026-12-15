@@ -1,0 +1,16 @@
+\begin{tabular}{@{}llccrccrrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{PhraseBank test} & \multicolumn{3}{c}{FiQA primary} & \multicolumn{2}{c}{FiQA $\Delta$} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(l){9-10}
+Strategy & Data & BERT & FinBERT & $\Delta$ & BERT & FinBERT & $\Delta$ & Headl. & Posts \\
+\midrule
+Linear head & 100\% & .740 & .780 & +.041 & .307 & .340 & +.034 & $-$.006 & +.066 \\
+ & 25\% & .687 & .735 & +.048 & .311 & .303 & $-$.009 & $-$.022 & +.009 \\
+\addlinespace
+MLP head & 100\% & .742 & .789 & +.046 & .284 & .319 & +.035 & +.037 & +.039 \\
+ & 25\% & .695 & .736 & +.042 & .301 & .302 & +.001 & $-$.007 & +.013 \\
+\addlinespace
+LoRA & 100\% & .848 & .847 & $-$.001 & .385 & .405 & +.020 & +.000 & +.032 \\
+ & 25\% & .823 & .803 & $-$.020 & .365 & .377 & +.012 & $-$.005 & +.024 \\
+\bottomrule
+\end{tabular}

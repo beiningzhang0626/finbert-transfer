@@ -1,0 +1,14 @@
+\begin{tabular}{@{}llllll@{}}
+\toprule
+ & & \multicolumn{2}{c}{Round 1 (5 seeds)} & \multicolumn{2}{c}{Round 2 (10 seeds)} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+Test & Prediction & Estimate [95\% CI] & Supp. & Estimate [95\% CI] & Supp. \\
+\midrule
+H1 & $\Delta_{\text{PB}} > 0$ & +.046 [+.003, +.087] & \textbf{yes} & +.041 [$-$.006, +.086] & no \\
+H2 & $\Delta_{\text{post}} - \Delta_{\text{headl.}} < 0$ & +.049 [$-$.007, +.102] & no & +.072 [+.012, +.135] & no$^{\ast}$ \\
+H3 (PB) & larger $\Delta$ with less data & $-$.007 [$-$.048, +.033] & no & $-$.003 [$-$.019, +.015] & no \\
+H3 (FiQA) & same, FiQA primary & $-$.033 [$-$.052, $-$.012] & no$^{\ast}$ & +.014 [$-$.005, +.036] & no \\
+H4 (100\%) & $\Delta_{\text{LoRA}} - \Delta_{\text{head}} \neq 0$ & $-$.025 [$-$.050, +.001] & no & $-$.014 [$-$.066, +.036] & no \\
+H4 (25\%) & $\Delta_{\text{LoRA}} - \Delta_{\text{head}} \neq 0$ & +.012 [$-$.014, +.037] & no & +.021 [$-$.017, +.058] & no \\
+\bottomrule
+\end{tabular}

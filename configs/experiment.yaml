@@ -1,0 +1,81 @@
+# Experiment config. All paths are relative to the project root.
+
+data:
+  manifest: data/processed/data_manifest.csv
+  split_hashes: data/processed/split_hashes.json
+
+output_dir: outputs
+reports_dir: reports
+
+models:
+  # Keys are used in run IDs and tables. Revisions are pinned commit hashes (looked up 2026-11-29).
+  bert:
+    hf_name: google-bert/bert-base-uncased
+    revision: 86b5e0934494bd15c9632b12f734a8a67f723594
+  finbert:
+    hf_name: yiyanghkust/finbert-pretrain
+    revision: 88ab954a39ea6d3ce2b62cff086dd5ad1172c664
+    do_lower_case: true      # uncased FinVocab; the repo ships only vocab.txt, so the tokenizer is built from it
+# If set, a snapshot at <local_model_dir>/<model key> is used instead of the Hub (see scripts/fetch_models.py).
+local_model_dir: null
+
+seeds: [42, 43, 44, 45, 46]          # finished runs are skipped; to split work: --only seed=43
+fractions: [1.0, 0.25]       # 0.25 must exist as a subset in the manifest (configs/data.yaml: splits.train_fractions)
+
+# Grid-edge rule (fixed 2026-11-29, before any LoRA run or extra seed): if a selected checkpoint of any group
+# uses the largest (smallest) learning rate of its strategy's grid, add the next value x3 above (/3 below) for
+# that strategy, for both models and all seeds. At most two extensions per strategy (selection.max_grid_extensions);
+# an edge after that is reported as a limitation. run_experiments.py prints a note for every selection at an edge.
+# Learning rates are not part of the run hash, so extending a grid keeps the finished runs.
+strategies:
+  head_only:
+    # Extension 1 (after round 1, all picks at 1e-3 = top of [1e-4, 1e-3]): added 3e-3, 1e-2.
+    # Extension 2 (round 2: three of four picks at 1e-2 = top): added 3e-2. No further extension.
+    learning_rates: [1.0e-4, 1.0e-3, 3.0e-3, 1.0e-2, 3.0e-2]
+  lora:
+    # Set before any LoRA run (was [5e-5, 2e-4]): the linear head shares this learning rate, and head-only
+    # runs showed the head needs >= 3e-3, so the original grid was likely to sit at its top edge.
+    # Extension 1 (smoke test outside outputs/: finbert f025 s42 picked 1e-3 = top, by 0.0003 val F1): added 3e-3.
+    # Extension 2 (seeds 42-46: five picks at 3e-3 = top, two at 2e-4 = bottom): added 9e-3 (x3) and 6.7e-5 (/3).
+    # No further extension.
+    learning_rates: [6.7e-5, 2.0e-4, 5.0e-4, 1.0e-3, 3.0e-3, 9.0e-3]
+    r: 8
+    alpha: 16
+    dropout: 0.1
+    target_modules: [query, value]
+
+training:
+  batch_size: 16
+  eval_batch_size: 64
+  max_length: 128
+  max_epochs: 5
+  weight_decay: 0.01
+  no_decay_bias_and_norm: true   # no weight decay on biases and LayerNorm weights
+  scheduler: linear              # linear | constant (both with warmup)
+  warmup_ratio: 0.1
+  grad_clip: 1.0                 # null disables clipping
+  head_dropout: 0.1              # dropout on the [CLS] vector before the linear head
+  head_init_std: 0.02
+  freeze_encoder_dropout: false  # head_only: true puts the frozen encoder in eval mode during training
+  fp16: false
+  num_workers: 0
+  deterministic: true
+  device: auto                   # auto | cuda | cpu
+
+selection:
+  # Per (model, fraction, strategy, seed): best (lr, epoch) by validation macro-F1.
+  # Ties: lower validation loss, then earlier epoch, then smaller learning rate.
+  allow_incomplete_groups: false
+  max_grid_extensions: 2
+  grid_extensions_used: {head_only: 2, lora: 2}   # update when a grid is extended under the grid-edge rule
+
+analysis:
+  treatment: finbert
+  baseline: bert
+  bootstrap_resamples: 1000      # 0 disables bootstrap CIs
+  bootstrap_seed: 0
+  ci_level: 0.95
+  min_class_support: 10          # subgroups with a class below this are flagged
+  error_sample_size: 50
+  error_sample_seed: 42
+  error_source: {strategy: head_only, fraction: 1.0, seed: 42}
